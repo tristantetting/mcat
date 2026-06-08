@@ -1,0 +1,407 @@
+<!--
+  MCAT Study Calendar — Tristan Tetting
+  Target: 515+  |  Tentative test date: ~April 9, 2027
+  Interactive: click any day for tasks + resources; check off days (progress persists).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --ink:#16120E; --ink2:#1F1A15; --ink3:#2A241D;
+    --cream:#EFE6D6; --muted:#9A8F7C; --line:#3A332A;
+    --gold:#E0A458; --gold-dim:#8a6c44;
+    --p1:#84B193; --p2:#6FA3CC; --p3:#E0A458; --p4:#E2795C; --p5:#A493CE;
+    --milestone:#6FD0C2; --test:#E0544B;
+    --display:'Fraunces',Georgia,serif; --body:'Archivo',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:var(--body); color:var(--cream);
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(224,164,88,.10), transparent 60%),
+      radial-gradient(900px 500px at -5% 110%, rgba(111,163,204,.08), transparent 55%),
+      var(--ink);
+    padding:clamp(14px,3vw,34px); line-height:1.5;
+  }
+  .wrap{max-width:1080px;margin:0 auto}
+
+  /* ---------- HERO ---------- */
+  .kicker{font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:var(--gold);font-weight:600}
+  h1{font-family:var(--display);font-weight:600;font-size:clamp(30px,5.4vw,52px);line-height:1.02;margin:.18em 0 .1em;letter-spacing:-.01em}
+  h1 em{font-style:italic;color:var(--gold)}
+  .sub{color:var(--muted);font-size:14px;max-width:62ch}
+
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+  .chip{background:var(--ink2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:1px}
+  .chip .lab{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  .chip .val{font-family:var(--display);font-size:19px;font-weight:600}
+  .chip .val.gold{color:var(--gold)}
+
+  .progwrap{margin-top:16px}
+  .progbar{height:8px;background:var(--ink3);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+  .progfill{height:100%;background:linear-gradient(90deg,var(--gold),#f0c98a);border-radius:99px;transition:width .4s ease;width:0}
+  .proglab{font-size:12px;color:var(--muted);margin-top:6px}
+
+  /* ---------- PHASE TIMELINE ---------- */
+  .phases{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:26px 0 10px}
+  .ph{background:var(--ink2);border:1px solid var(--line);border-top:3px solid var(--c);border-radius:10px;padding:11px 12px;cursor:pointer;transition:transform .15s,background .15s}
+  .ph:hover{transform:translateY(-2px);background:var(--ink3)}
+  .ph .pn{font-family:var(--display);font-size:14px;font-weight:600}
+  .ph .pd{font-size:10.5px;color:var(--muted);margin-top:3px}
+  .ph .ph-h{font-size:10.5px;color:var(--c);font-weight:600;margin-top:5px}
+  @media(max-width:720px){.phases{grid-template-columns:repeat(2,1fr)}}
+
+  /* ---------- CALENDAR ---------- */
+  .calhead{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px}
+  .calhead .mname{font-family:var(--display);font-size:24px;font-weight:600}
+  .nav{display:flex;gap:8px}
+  .nav button{background:var(--ink2);border:1px solid var(--line);color:var(--cream);width:38px;height:38px;border-radius:10px;font-size:18px;cursor:pointer;transition:.15s}
+  .nav button:hover:not(:disabled){background:var(--gold);color:var(--ink);border-color:var(--gold)}
+  .nav button:disabled{opacity:.3;cursor:not-allowed}
+
+  .dow{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:6px}
+  .dow span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-align:center;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cell{aspect-ratio:1/.92;background:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:7px;position:relative;cursor:pointer;transition:.12s;overflow:hidden;display:flex;flex-direction:column}
+  .cell:hover{border-color:var(--gold);transform:translateY(-1px)}
+  .cell.blank{background:transparent;border:none;cursor:default}
+  .cell.out{opacity:.28;cursor:default}
+  .cell.out:hover{border-color:var(--line);transform:none}
+  .cell .num{font-family:var(--display);font-size:15px;font-weight:600;line-height:1}
+  .cell .ptag{position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
+  .cell .mini{font-size:9px;color:var(--muted);margin-top:auto;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .cell.sel{outline:2px solid var(--gold);outline-offset:-2px}
+  .cell.today{box-shadow:inset 0 0 0 2px var(--milestone)}
+  .cell .star{position:absolute;top:6px;right:7px;font-size:11px;color:var(--milestone)}
+  .cell.testday{background:linear-gradient(160deg,#3a1d1a,#241512);border-color:var(--test)}
+  .cell.testday .num{color:var(--test)}
+  .cell.done::after{content:"✓";position:absolute;right:6px;bottom:5px;font-size:11px;color:var(--gold);font-weight:700}
+  .cell.done{background:linear-gradient(160deg,rgba(224,164,88,.13),var(--ink2))}
+  .cell.rest .mini{color:#6f6657;font-style:italic}
+
+  /* ---------- DETAIL PANEL ---------- */
+  .detail{margin-top:18px;background:var(--ink2);border:1px solid var(--line);border-radius:16px;padding:20px 22px;border-left:4px solid var(--c,var(--gold))}
+  .detail .dhead{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px}
+  .detail .ddate{font-family:var(--display);font-size:22px;font-weight:600}
+  .detail .dphase{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--c,var(--gold));font-weight:600;margin-top:2px}
+  .detail .dhrs{font-size:12px;color:var(--muted)}
+  .mark{background:transparent;border:1px solid var(--gold);color:var(--gold);padding:8px 16px;border-radius:99px;font-family:var(--body);font-size:12px;font-weight:600;cursor:pointer;transition:.15s;white-space:nowrap}
+  .mark:hover{background:var(--gold);color:var(--ink)}
+  .mark.on{background:var(--gold);color:var(--ink)}
+  .tasks{list-style:none;margin-top:16px;display:flex;flex-direction:column;gap:11px}
+  .tasks li{display:flex;gap:11px;align-items:flex-start}
+  .dot{width:9px;height:9px;border-radius:99px;margin-top:6px;flex:none;background:var(--muted)}
+  .dot.cars{background:var(--p4)} .dot.anki{background:var(--p5)} .dot.uworld{background:var(--p2)}
+  .dot.aamc{background:var(--milestone)} .dot.content{background:var(--p1)} .dot.fl{background:var(--gold)}
+  .dot.rest{background:#5a5246} .dot.logi{background:var(--test)}
+  .tasks .tx{font-size:13.5px}
+  .tasks .tx b{color:#fff;font-weight:600}
+  .milestone-banner{margin-top:14px;background:linear-gradient(120deg,rgba(111,208,194,.14),transparent);border:1px solid var(--milestone);border-radius:10px;padding:11px 14px;font-size:13px}
+  .milestone-banner b{color:var(--milestone)}
+
+  /* ---------- LEGEND ---------- */
+  .legend{margin-top:26px;background:var(--ink2);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+  .legend h3{font-family:var(--display);font-size:17px;font-weight:600;margin-bottom:4px}
+  .legend .ls{font-size:12px;color:var(--muted);margin-bottom:14px}
+  .resgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+  .res{display:flex;gap:11px;align-items:flex-start}
+  .res .rk{font-weight:600;color:#fff;font-size:13px}
+  .res .rv{font-size:12px;color:var(--muted);line-height:1.45}
+  .foot{margin-top:22px;font-size:11.5px;color:var(--muted);line-height:1.6;border-top:1px solid var(--line);padding-top:16px}
+  .foot b{color:var(--gold)}
+</style>
+
+<div class="wrap">
+  <div class="kicker">MCAT Prep · Self-Study · Daily Routine</div>
+  <h1>The Road to <em>515+</em></h1>
+  <p class="sub">A light fall bridge that turns coursework into content review, then a focused December&ndash;April push. Built around daily CARS, daily Anki, and reviewing everything you practice. Click any day for its plan; tap <b>Mark complete</b> to track progress.</p>
+
+  <div class="chips">
+    <div class="chip"><span class="lab">Tentative Test</span><span class="val gold">Fri, Apr 9 2027</span></div>
+    <div class="chip"><span class="lab">Countdown</span><span class="val" id="countdown">—</span></div>
+    <div class="chip"><span class="lab">Current Phase</span><span class="val" id="curphase">—</span></div>
+    <div class="chip"><span class="lab">Target Score</span><span class="val gold">515+</span></div>
+  </div>
+
+  <div class="progwrap">
+    <div class="progbar"><div class="progfill" id="progfill"></div></div>
+    <div class="proglab" id="proglab">0 study days logged</div>
+  </div>
+
+  <div class="phases" id="phases"></div>
+
+  <div class="calhead">
+    <div class="mname" id="mname"></div>
+    <div class="nav">
+      <button id="prev">‹</button>
+      <button id="next">›</button>
+    </div>
+  </div>
+  <div class="dow"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+  <div class="grid" id="grid"></div>
+
+  <div class="detail" id="detail"></div>
+
+  <div class="legend">
+    <h3>Your Resource Stack</h3>
+    <p class="ls">How each tool gets used &mdash; and when.</p>
+    <div class="resgrid">
+      <div class="res"><span class="dot cars"></span><div><span class="rk">Jack Westin — CARS</span><div class="rv">1–2 passages <b>every day</b> from fall onward. The one section that only moves with months of daily reps.</div></div></div>
+      <div class="res"><span class="dot anki"></span><div><span class="rk">Anki — your content backbone</span><div class="rv">Daily spaced repetition: <b>MilesDown</b> for sciences, <b>Pankow / JackSparrow</b> for Psych/Soc. Unsuspend cards as you cover each topic.</div></div></div>
+      <div class="res"><span class="dot uworld"></span><div><span class="rk">UWorld QBank</span><div class="rv">Primary learning + practice engine — its visual explanations double as content review. Always tutored, always reviewed. <b>Skip the $289 UWorld books.</b></div></div></div>
+      <div class="res"><span class="dot content"></span><div><span class="rk">Khan Academy + (optional) Kaplan</span><div class="rv">Free Khan Academy videos for Psych/Soc (your gap — no psych course). A book set is optional: if you want one, Kaplan 7-book (~$160), not UWorld’s.</div></div></div>
+      <div class="res"><span class="dot aamc"></span><div><span class="rk">AAMC Official</span><div class="rv">Most predictive of the real test. <b>Saved for the final ~8 weeks</b> (FLs, section banks, Q-packs).</div></div></div>
+      <div class="res"><span class="dot fl"></span><div><span class="rk">Coursework + Error Log</span><div class="rv">Biochem 501 &amp; Orgo II do double duty in fall — make Anki cards from class. Keep an error log (topic + error type) once heavy practice begins.</div></div></div>
+    </div>
+  </div>
+
+  <div class="legend" style="border-left:4px solid var(--milestone)">
+    <h3>Strategy Notes <span style="font-size:12px;color:var(--muted);font-weight:400">&mdash; what the research backed</span></h3>
+    <p class="ls">The principles wired into this calendar.</p>
+    <div class="resgrid">
+      <div class="res"><span class="dot uworld"></span><div><span class="rk">Interleave — don’t block</span><div class="rv">Hit several subjects every day; see every subject every week. Mixed practice feels harder but beats one-subject-per-week on retention (Rohrer 2014: 72% vs 38% at a 2-week delay).</div></div></div>
+      <div class="res"><span class="dot content"></span><div><span class="rk">Learn → apply, same day</span><div class="rv">New content in the morning, then UWorld/Anki on that same topic the same afternoon. Don’t wait to start questions.</div></div></div>
+      <div class="res"><span class="dot fl"></span><div><span class="rk">Shift the ratio</span><div class="rv">~70% content / 30% practice early → ~30/70 by the AAMC phase. Cap heavy content reading around 6–8 weeks.</div></div></div>
+      <div class="res"><span class="dot aamc"></span><div><span class="rk">Weight by weakness</span><div class="rv">More reps for hard sciences (physics); dedicated content time for Psych/Soc since it’s a transcript gap. Let your October diagnostic set the weights.</div></div></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>Why this shape:</b> Subjects are <i>interleaved</i> — you touch several every week instead of blocking one subject at a time, because mixed practice retains far better. CARS and Anki run daily so the slow-moving sections compound over time. AAMC material is held back so it stays a true calibration check near the end. Every full-length is followed by a deeper <i>review</i> day &mdash; the points come from the review, not the test. One real rest day a week is built in on purpose; with this much runway the real risk is peaking early.<br><br>
+    <b>Note:</b> 2027 test dates aren't published yet (AAMC releases them ~Oct 2026). April registration historically opens in February &mdash; lock your seat the day it opens. All dates here are tentative until then.
+  </div>
+</div>
+
+<script>
+(function(){
+  const TEST = new Date(2027,3,9);            // Apr 9, 2027 (tentative)
+  const START = new Date(2026,8,1);           // Sep 1, 2026
+  const END   = new Date(2027,3,9);
+  const key = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const dayMs = 86400000;
+
+  const PHASES = [
+    {id:1,name:'Light Bridge',short:'Bridge',start:new Date(2026,8,1),end:new Date(2026,11,13),hours:'6–10 hrs/wk',c:'var(--p1)'},
+    {id:2,name:'Winter Sprint',short:'Sprint',start:new Date(2026,11,14),end:new Date(2027,0,18),hours:'25–30 hrs/wk',c:'var(--p2)'},
+    {id:3,name:'Practice Build',short:'Practice',start:new Date(2027,0,19),end:new Date(2027,1,14),hours:'20–25 hrs/wk',c:'var(--p3)'},
+    {id:4,name:'AAMC Calibration',short:'AAMC',start:new Date(2027,1,15),end:new Date(2027,3,1),hours:'25–30 hrs/wk',c:'var(--p4)'},
+    {id:5,name:'Taper',short:'Taper',start:new Date(2027,3,2),end:new Date(2027,3,9),hours:'light',c:'var(--p5)'},
+  ];
+  function phaseOf(d){ for(const p of PHASES){ if(d>=p.start && d<=p.end) return p;} return null; }
+
+  // Milestones: full-lengths & diagnostics
+  const MILE = {
+    '2026-10-10':{t:'Diagnostic Full-Length',r:'Blueprint free FL (NOT AAMC). Your baseline — find weak sections, especially Psych/Soc. Review it fully over the next 2 days.'},
+    '2027-01-09':{t:'AAMC Sample FL (free, unscored)',r:'Recalibrate now that your content pass is mostly done. Focus on timing & stamina, not the (unofficial) score.'},
+    '2027-01-30':{t:'Full-Length #2 — Blueprint',r:'First scored checkpoint of the dedicated phase. Compare against your October baseline.'},
+    '2027-02-13':{t:'AAMC Full-Length 1',r:'First official scored FL. From here, AAMC is your calibration standard.'},
+    '2027-02-27':{t:'AAMC Full-Length 2',r:'Track section-by-section trajectory toward 515+.'},
+    '2027-03-06':{t:'Full-Length — Blueprint',r:'Endurance rep between AAMC tests. Treat test-day conditions exactly.'},
+    '2027-03-13':{t:'AAMC Full-Length 3',r:'You should be closing in on target. Mine every wrong answer.'},
+    '2027-03-20':{t:'Full-Length — Blueprint',r:'Final third-party endurance run before the most predictive AAMC test.'},
+    '2027-03-27':{t:'AAMC Full-Length 4 (most predictive)',r:'~2 weeks out — the best estimate of your real score. Save this one for now.'},
+    '2027-04-09':{t:'🎯 MCAT TEST DAY',r:'You prepared for this. Trust the reps. Arrive early, breathe, work the passage in front of you.'},
+  };
+
+  // Phase 2: INTERLEAVED — primary content subject rotates each DAY so every
+  // subject is seen every week (mixed practice retains far better than blocking).
+  const SPRINT_ROTATION=[
+    'Biology + genetics',                          // 0 Sun (rest — unused)
+    'Biochemistry + amino acids',                  // 1 Mon
+    'Physics + quantitative (hard — extra reps)',  // 2 Tue
+    'Psychology (your content gap)',               // 3 Wed
+    'General + Organic Chemistry',                 // 4 Thu
+    'Biology + genetics',                          // 5 Fri
+    'Physics II + Sociology',                      // 6 Sat
+  ];
+  function sprintFocus(d){ return SPRINT_ROTATION[d.getDay()]; }
+
+  function dot(cls){return '<span class="dot '+cls+'"></span>';}
+  function T(cls,html){return {cls,html};}
+
+  function tasksFor(d){
+    const p=phaseOf(d); if(!p) return null;
+    const dow=d.getDay(); // 0 Sun .. 6 Sat
+    const k=key(d); const mile=MILE[k];
+    let rest=false, list=[];
+
+    // TEST DAY
+    if(k==='2027-04-09'){
+      return {rest:false,test:true,list:[
+        T('logi','<b>Test day.</b> Light breakfast, ID + confirmation ready. Arrive ~30 min early.'),
+        T('rest','No new studying — a quick glance at your high-yield sheet only if it calms you.'),
+      ]};
+    }
+
+    if(p.id===1){ // LIGHT BRIDGE
+      if(dow===0){ rest=true; list=[T('rest','Rest day. Optional: clear any Anki backlog (15 min).')]; }
+      else if(dow===6 && !mile){ list=[
+        T('cars','<b>CARS:</b> 1 Jack Westin passage (20 min).'),
+        T('uworld','<b>UWorld:</b> 1 set on a finished subject — Gen Chem, Bio, or Orgo I (tutored) + full review (~2 hr).'),
+        T('anki','<b>Anki:</b> daily reviews (15 min).'),
+      ]; }
+      else { list=[
+        T('cars','<b>CARS:</b> 1 Jack Westin passage (20 min) — build the daily habit.'),
+        T('anki','<b>Anki:</b> reviews + unsuspend new cards as classes cover them (15 min).'),
+        T('content','<b>Coursework = content review:</b> stay sharp in Biochem 501 &amp; Orgo II; keep MCAT-style notes.'),
+      ]; }
+    }
+    else if(p.id===2){ // WINTER SPRINT
+      if(dow===0){ rest=true; list=[T('rest','Rest day. Recover — the sprint is intense.')]; }
+      else { const f=sprintFocus(d); list=[
+        T('content','<b>Content block (2–3 hr):</b> today’s focus is '+f+' — read/watch, then make Anki cards.'),
+        T('uworld','<b>UWorld (2 hr): MIXED set</b> — today’s topic + 1–2 earlier subjects interleaved, then deep review.'),
+        T('cars','<b>CARS:</b> 2 Jack Westin passages (40 min).'),
+        T('anki','<b>Anki:</b> all reviews — MilesDown (sciences) + Pankow/JackSparrow (P/S).'),
+      ]; }
+    }
+    else if(p.id===3){ // PRACTICE BUILD
+      if(mile){ list=[T('fl','<b>Full-Length day</b> — see banner below. Simulate real conditions: timed, one short lunch break.')]; }
+      else if(dow===0){ rest=true; list=[T('rest','Rest, or light review of the week’s flagged questions.')]; }
+      else { list=[
+        T('uworld','<b>UWorld (2–2.5 hr):</b> 2 sets interleaving subjects + deep review. Log every miss (topic + error type).'),
+        T('cars','<b>CARS:</b> 2 passages.'),
+        T('anki','<b>Anki:</b> all reviews.'),
+      ]; }
+    }
+    else if(p.id===4){ // AAMC CALIBRATION
+      if(mile){ list=[T('fl','<b>Full-Length day</b> — see banner below. Full test-day conditions, every time.')]; }
+      else if(dow===0){ list=[T('aamc','<b>Full-length review (3–4 hr):</b> the deepest review of your week — every wrong + every guess. Then rest.')]; }
+      else { list=[
+        T('aamc','<b>AAMC (2–3 hr):</b> section bank / Q-pack + thorough review. This is your calibration standard now.'),
+        T('uworld','<b>UWorld:</b> revisit flagged questions & weak topics.'),
+        T('cars','<b>CARS:</b> AAMC CARS Q-pack passages.'),
+        T('anki','<b>Anki:</b> reviews only (no big new card loads).'),
+      ]; }
+    }
+    else if(p.id===5){ // TAPER
+      if(k==='2027-04-08'){ list=[
+        T('rest','<b>Full rest — no studying.</b> Pack your bag: ID, confirmation, snacks, water.'),
+        T('logi','Confirm test center & route. Align sleep to test time. Relax tonight.'),
+      ]; }
+      else if(k==='2027-04-07'){ list=[
+        T('rest','Very light: skim high-yield sheet only (≤1 hr). Start shifting sleep earlier.'),
+      ]; }
+      else { list=[
+        T('content','<b>Light review (1–2 hr):</b> error log + high-yield sheets (amino acids, equations, hormones, Psych/Soc terms).'),
+        T('cars','<b>CARS:</b> 1 passage to stay warm.'),
+        T('rest','No new material. Protect your sleep and your nerves.'),
+      ]; }
+    }
+
+    return {rest,test:false,list,mile};
+  }
+
+  // ---- persistence ----
+  let done = new Set();
+  async function loadDone(){
+    try{ const r=await window.storage.get('mcat:completed'); if(r&&r.value){ JSON.parse(r.value).forEach(x=>done.add(x)); } }catch(e){}
+    renderAll();
+  }
+  async function saveDone(){
+    try{ await window.storage.set('mcat:completed', JSON.stringify([...done])); }catch(e){}
+  }
+
+  // ---- state ----
+  let view = new Date(2026,8,1); // visible month
+  const today = new Date(); today.setHours(0,0,0,0);
+  let selected = (today>=START && today<=END) ? new Date(today) : new Date(2026,8,1);
+  if(today>=START && today<=END){ view=new Date(today.getFullYear(),today.getMonth(),1); }
+
+  const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  function inRange(d){ return d>=START && d<=END; }
+
+  function renderPhases(){
+    const el=document.getElementById('phases'); el.innerHTML='';
+    PHASES.forEach(p=>{
+      const div=document.createElement('div'); div.className='ph'; div.style.setProperty('--c',p.c);
+      const fmt=dt=>MONTHS[dt.getMonth()].slice(0,3)+' '+dt.getDate();
+      div.innerHTML='<div class="pn">'+p.name+'</div><div class="pd">'+fmt(p.start)+' – '+fmt(p.end)+'</div><div class="ph-h">'+p.hours+'</div>';
+      div.onclick=()=>{ view=new Date(p.start.getFullYear(),p.start.getMonth(),1); selected=new Date(p.start); renderAll(); };
+      el.appendChild(div);
+    });
+  }
+
+  function renderHead(){
+    document.getElementById('mname').textContent=MONTHS[view.getMonth()]+' '+view.getFullYear();
+    const minM=new Date(2026,8,1), maxM=new Date(2027,3,1);
+    document.getElementById('prev').disabled = (view.getFullYear()===minM.getFullYear()&&view.getMonth()===minM.getMonth());
+    document.getElementById('next').disabled = (view.getFullYear()===maxM.getFullYear()&&view.getMonth()===maxM.getMonth());
+  }
+
+  function renderGrid(){
+    const grid=document.getElementById('grid'); grid.innerHTML='';
+    const y=view.getFullYear(), m=view.getMonth();
+    const first=new Date(y,m,1).getDay();
+    const days=new Date(y,m+1,0).getDate();
+    for(let i=0;i<first;i++){ const b=document.createElement('div'); b.className='cell blank'; grid.appendChild(b);}
+    for(let dd=1;dd<=days;dd++){
+      const d=new Date(y,m,dd); const k=key(d);
+      const cell=document.createElement('div'); cell.className='cell';
+      const p=phaseOf(d);
+      if(!inRange(d)||!p){ cell.className='cell out'; cell.innerHTML='<div class="num">'+dd+'</div>'; grid.appendChild(cell); continue; }
+      cell.style.setProperty('--c',p.c);
+      const tf=tasksFor(d);
+      let mini='';
+      if(tf){ if(tf.test){cell.classList.add('testday');mini='TEST DAY';}
+        else if(tf.mile){mini=tf.mile.t.replace('🎯 ','');}
+        else if(tf.rest){cell.classList.add('rest');mini='Rest';}
+        else mini=tf.list[0].html.replace(/<[^>]+>/g,'').replace(/:.*/,'').trim(); }
+      cell.innerHTML='<span class="ptag"></span><div class="num">'+dd+'</div>'+(tf&&tf.mile?'<span class="star">★</span>':'')+'<div class="mini">'+mini+'</div>';
+      if(done.has(k)) cell.classList.add('done');
+      if(d.getTime()===today.getTime()) cell.classList.add('today');
+      if(d.getTime()===selected.getTime()) cell.classList.add('sel');
+      cell.onclick=()=>{ selected=new Date(d); renderGrid(); renderDetail(); };
+      grid.appendChild(cell);
+    }
+  }
+
+  function renderDetail(){
+    const el=document.getElementById('detail'); const d=selected; const p=phaseOf(d); const k=key(d);
+    if(!p){ el.innerHTML='<div class="ddate">Outside the plan window</div>'; return; }
+    el.style.setProperty('--c',p.c);
+    const tf=tasksFor(d);
+    const wd=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][d.getDay()];
+    const isDone=done.has(k);
+    let html='<div class="dhead"><div><div class="ddate">'+wd+', '+MONTHS[d.getMonth()]+' '+d.getDate()+'</div>'
+      +'<div class="dphase" style="color:'+p.c+'">Phase '+p.id+' · '+p.name+'</div>'
+      +'<div class="dhrs">'+p.hours+'</div></div>';
+    if(!tf.test) html+='<button class="mark'+(isDone?' on':'')+'" id="markbtn">'+(isDone?'✓ Day complete':'Mark complete')+'</button>';
+    html+='</div>';
+    if(tf.mile) html+='<div class="milestone-banner"><b>★ '+tf.mile.t+'</b><br>'+tf.mile.r+'</div>';
+    html+='<ul class="tasks">';
+    tf.list.forEach(t=>{ html+='<li>'+dot(t.cls)+'<span class="tx">'+t.html+'</span></li>'; });
+    html+='</ul>';
+    el.innerHTML=html;
+    const b=document.getElementById('markbtn');
+    if(b) b.onclick=()=>{ if(done.has(k))done.delete(k); else done.add(k); saveDone(); renderGrid(); renderDetail(); renderProgress(); };
+  }
+
+  function renderProgress(){
+    // total non-rest study days in range
+    let total=0; let d=new Date(START);
+    while(d<=END){ const tf=tasksFor(d); if(tf && !tf.rest && !tf.test) total++; d=new Date(d.getTime()+dayMs); }
+    const pct = total? Math.round(done.size/total*100):0;
+    document.getElementById('progfill').style.width=Math.min(pct,100)+'%';
+    document.getElementById('proglab').textContent=done.size+' study days logged · '+pct+'% of the plan';
+  }
+
+  function renderTop(){
+    const diff=Math.ceil((TEST-today)/dayMs);
+    document.getElementById('countdown').textContent = diff>0? diff+' days' : (diff===0?'Today!':'—');
+    const p=phaseOf(today);
+    document.getElementById('curphase').textContent = p? p.name : (today<START?'Not started':'Complete');
+  }
+
+  function renderAll(){ renderPhases(); renderHead(); renderGrid(); renderDetail(); renderProgress(); renderTop(); }
+
+  document.getElementById('prev').onclick=()=>{ view=new Date(view.getFullYear(),view.getMonth()-1,1); renderAll(); };
+  document.getElementById('next').onclick=()=>{ view=new Date(view.getFullYear(),view.getMonth()+1,1); renderAll(); };
+
+  renderAll();
+  loadDone();
+})();
+</script>
